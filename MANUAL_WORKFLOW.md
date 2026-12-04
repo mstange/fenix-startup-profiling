@@ -53,7 +53,7 @@ adb shell am clear-debug-app
 Then merge the two profiles into one merged-profile.json.gz:
 
 ```
-node ~/code/fenix-startup-profiling/merge-android-profiles/merge-android-profiles.js --samples-file simpleperf.json.gz --markers-file my-startup-profile.json.gz --output-file merged-profile.json.gz --filter-by-process-prefix org.mozilla.fenix
+node ~/code/fenix-startup-profiling/profiler-edit/profiler-edit.js -i simpleperf.json.gz --merge-markers-from my-startup-profile.json.gz -o merged-profile.json.gz --only-keep-processes-with-name-prefix org.mozilla.fenix
 ```
 
 Then open the merged profile using `samply load merged-profile.json.gz`.

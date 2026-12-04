@@ -577,10 +577,10 @@ class AndroidProfileAutomation:
 
         cmd = (
             f'node "{self.merge_script}" '
-            f'--samples-file  "{self.simpleperf_profile_path}" '
-            f'--markers-file "{self.gecko_profile_path}" '
-            f'--output-file "{self.output_path}" '
-            f"--filter-by-process-prefix {package_name}"
+            f'-i "{self.simpleperf_profile_path}" '
+            f'--merge-markers-from "{self.gecko_profile_path}" '
+            f'-o "{self.output_path}" '
+            f"--only-keep-processes-with-name-prefix {package_name}"
         )
 
         result = self._run_command(cmd, cwd=self.temp_dir)
@@ -608,9 +608,9 @@ class AndroidProfileAutomation:
 
         try:
             # Always show output for samply load (it's interactive)
-            env = os.environ.copy()
-            env["PROFILER_URL"] = "https://deploy-preview-5190--perf-html.netlify.app/"
-            subprocess.run(cmd, shell=True, env=env)
+            # samply uses profiler.firefox.com unless PROFILER_URL is set in the
+            # environment.
+            subprocess.run(cmd, shell=True)
         except KeyboardInterrupt:
             # Ctrl+C is expected for closing samply - don't treat as error
             logger.info("Profile viewer closed")
