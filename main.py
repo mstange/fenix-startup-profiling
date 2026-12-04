@@ -26,6 +26,10 @@ WARMUP_BACKGROUND_TABS = [
     "https://www.espn.com/nfl/game/_/gameId/401671793/chiefs-falcons",
 ]
 
+# Where simpleperf is installed on the device, and where it writes its recording.
+DEVICE_SIMPLEPERF_PATH = "/data/local/tmp/simpleperf"
+DEVICE_PERF_DATA_PATH = "/data/local/tmp/su-perf.data"
+
 # Apps whose processes we kill before the test
 BROWSER_PACKAGE_NAMES = [
     "org.mozilla.firefox",
@@ -362,14 +366,13 @@ class AndroidProfileAutomation:
         logger.debug("Root access (su) available")
 
         # Check if simpleperf is available
-        result = self._run_adb_command("shell ls /data/local/tmp/simpleperf", capture_output=True)
+        # Recording always uses this path, so don't accept a simpleperf found elsewhere.
+        result = self._run_adb_command(f"shell ls {DEVICE_SIMPLEPERF_PATH}", capture_output=True)
         if result.returncode != 0:
-            # Try to find simpleperf in other locations
-            result = self._run_adb_command("shell which simpleperf", capture_output=True)
-            if result.returncode != 0:
-                raise RuntimeError(
-                    "simpleperf not found on device. Please install simpleperf binary to /data/local/tmp/simpleperf"
-                )
+            raise RuntimeError(
+                "simpleperf not found on device. Install it from the NDK with: "
+                f"adb push <ndk>/simpleperf/bin/android/arm64/simpleperf {DEVICE_SIMPLEPERF_PATH}"
+            )
 
         logger.debug("simpleperf available on device")
 
@@ -396,14 +399,17 @@ class AndroidProfileAutomation:
         callgraph_option = "-g" if self.use_java else "--call-graph fp"
 
         cmd = (
-            f'shell su -c "/data/local/tmp/simpleperf record {callgraph_option} '
+            f'shell su -c "{DEVICE_SIMPLEPERF_PATH} record {callgraph_option} '
             f"--duration {duration} "
             f" -f {frequency} "
             f'--trace-offcpu '
             f"-e cpu-clock "
             # f'-e binder:binder_ioctl -c 1 '
-            f'-a -o /data/local/tmp/su-perf.data"'
+            f'-a -o {DEVICE_PERF_DATA_PATH}"'
         )
+
+        # Remove any previous recording, so a failed run can't silently reuse stale data.
+        self._run_adb_command(f'shell su -c "rm -f {DEVICE_PERF_DATA_PATH}"')
 
         logger.info(
             f"Starting simpleperf recording with {'DWARF' if self.use_java else 'framepointer'} unwinding..."
@@ -523,10 +529,15 @@ class AndroidProfileAutomation:
     def collect_simpleperf_data(self, simpleperf_proc: subprocess.Popen[bytes]) -> None:
         """Wait for simpleperf to complete and collect data."""
         logger.info("Waiting for simpleperf recording to complete...")
-        simpleperf_proc.wait()
+        returncode = simpleperf_proc.wait()
+        if returncode != 0:
+            raise RuntimeError(
+                f"simpleperf recording failed (exit code {returncode}). "
+                "Re-run with --log-level DEBUG to see its output."
+            )
 
         perf_data_path = os.path.join(self.temp_dir or "", "su-perf.data")
-        self._run_adb_command(f'pull /data/local/tmp/su-perf.data "{perf_data_path}"')
+        self._run_adb_command(f'pull {DEVICE_PERF_DATA_PATH} "{perf_data_path}"')
 
         package_name = self.config["package_name"]
         find_cmd = (
