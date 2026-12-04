@@ -15,7 +15,7 @@ symbol_dirs = ["~/code/obj-m-android/dist/bin"] # E.g. ["~/src/obj-android/dist/
 breakpad_symbol_dirs = [] # E.g. ["~/Downloads/target.crashreporter-symbols(5)"]
 
 # Merge script path
-merge_script = "./merge-android-profiles/merge-android-profiles.js"
+merge_script = "./profiler-edit/profiler-edit.js"
 
 # Profiling settings
 duration = 10 # in seconds
